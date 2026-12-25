@@ -1,0 +1,9 @@
+services:
+  crate-room:
+    build: .
+    environment:
+      DISCOGS_CONSUMER_KEY: ${DISCOGS_CONSUMER_KEY:-}
+      DISCOGS_CONSUMER_SECRET: ${DISCOGS_CONSUMER_SECRET:-}
+    ports:
+      - "${CRATE_PORT:-8094}:8080"
+    restart: unless-stopped
