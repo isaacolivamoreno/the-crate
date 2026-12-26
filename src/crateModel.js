@@ -512,11 +512,13 @@ export function createCrateModel(THREE) {
   const panelH = H - FOOT_H - 0.002; // 0.269m
   const panelY = FOOT_H + panelH / 2;
   const panelT = T;
+  const panelRecess = 0.002;
+  const innerWallZ = D / 2 - panelT - panelRecess;
 
   // Front panel (+Z): recessed 2mm inside outer corner plane so perimeter lip & finger joints read crisply
   const frontMats = [plyVertMat, plyVertMat, plyHorizMat, plyHorizMat, frontLogoMat, birchFaceMat];
   const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(INNER_W, panelH, panelT), frontMats);
-  frontPanel.position.set(0, panelY, D / 2 - panelT / 2 - 0.002);
+  frontPanel.position.set(0, panelY, innerWallZ + panelT / 2);
   frontPanel.castShadow = true;
   frontPanel.receiveShadow = true;
   crateMeshGroup.add(frontPanel);
@@ -524,7 +526,7 @@ export function createCrateModel(THREE) {
   // Back panel (-Z)
   const backMats = [plyVertMat, plyVertMat, plyHorizMat, plyHorizMat, birchFaceMat, backPanelMat];
   const backPanel = new THREE.Mesh(new THREE.BoxGeometry(INNER_W, panelH, panelT), backMats);
-  backPanel.position.set(0, panelY, -(D / 2 - panelT / 2 - 0.002));
+  backPanel.position.set(0, panelY, -(innerWallZ + panelT / 2));
   backPanel.castShadow = true;
   backPanel.receiveShadow = true;
   crateMeshGroup.add(backPanel);
@@ -678,6 +680,7 @@ export function createCrateModel(THREE) {
   const records = [];
   const LP_W = 0.315;
   const LP_H = 0.315;
+  const MAX_FAN_LEAN = 0.34;
   const rnd = mulberry(20261217);
 
   // Poly outer-sleeve translucent glossy rim material
@@ -747,10 +750,11 @@ export function createCrateModel(THREE) {
 
     // Clear glossy poly outer sleeve on hero + ~60% of records (visible as crisp taller plastic top flap!)
     const hasPoly = isHero || i >= RECORD_COUNT - 8 || rnd() > 0.45;
+    const outerDepth = thick + (hasPoly ? 0.0014 : 0);
     if (hasPoly) {
       const polyExtraH = isHero ? 0.003 : (0.005 + rnd() * 0.008);
       const poly = new THREE.Mesh(
-        new THREE.BoxGeometry(rw + 0.004, rh + polyExtraH, thick + 0.0014),
+        new THREE.BoxGeometry(rw + 0.004, rh + polyExtraH, outerDepth),
         polySleeveMat
       );
       poly.position.set(0, (rh + polyExtraH) / 2, 0);
@@ -772,6 +776,8 @@ export function createCrateModel(THREE) {
       index: i,
       baseColor: col,
       vinylIndex: -1,
+      halfDepth: outerDepth / 2,
+      maxCenterlineZ: innerWallZ - outerDepth / (2 * Math.cos(MAX_FAN_LEAN)) - 0.001,
       restPosition: recGroup.position.clone(),
       restRotationX: recGroup.rotation.x,
     };
@@ -810,7 +816,7 @@ export function createCrateModel(THREE) {
         if (rel < 0) {
           const fan = Math.min(1, -rel / 1.15);
           const fanEase = fan * fan * (3 - 2 * fan);
-          targetRotX = targetRotX + (0.34 - targetRotX) * fanEase;
+          targetRotX = targetRotX + (MAX_FAN_LEAN - targetRotX) * fanEase;
           targetZ = restPos.z + 0.03 * fanEase;
           targetZ = Math.min(INNER_D / 2 - 0.012, targetZ);
         } else if (rel > 0 && dist < 2.2) {
@@ -824,6 +830,15 @@ export function createCrateModel(THREE) {
       rec.position.y += (targetY - rec.position.y) * k;
       rec.position.z += (targetZ - rec.position.z) * k;
       rec.rotation.x += (targetRotX - rec.rotation.x) * k;
+
+      // Below the rim, the tilted sleeve's centerline must leave room for its thickness.
+      // Check the eased pose too, since its height and angle both change during a flip.
+      const { halfDepth, maxCenterlineZ } = rec.userData;
+      const heightBelowRim = Math.max(0, H - rec.position.y);
+      const maxForward = Math.atan2(maxCenterlineZ - rec.position.z, heightBelowRim);
+      const maxBackward = Math.atan2(maxCenterlineZ + rec.position.z, heightBelowRim);
+      rec.rotation.x = THREE.MathUtils.clamp(rec.rotation.x, -maxBackward, maxForward);
+      rec.position.y = Math.max(rec.position.y, FLOOR_TOP_Y + halfDepth * Math.abs(Math.sin(rec.rotation.x)));
     }
   }
 
