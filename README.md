@@ -1,6 +1,6 @@
-# Crate Room
+# The Crate
 
-Crate Room turns a public Discogs collection into a 3D wooden crate. Enter a username or paste a Discogs collection link. Each collection can be shared directly at `/<username>`. Records link to the Discogs release and an Apple Music search for the artist and title.
+The Crate turns a public Discogs collection into a 3D wooden crate. Enter a username or paste a Discogs collection link. Each collection can be shared directly at `/<username>`. Records link to the Discogs release and an Apple Music search for the artist and title.
 
 ## Run locally
 
@@ -13,9 +13,17 @@ Open `/?demo=1` to try the sample crate without credentials. For frontend develo
 
 ## NAS deployment
 
-Deploy the Compose project separately from Media Shelf. Supply the two Discogs app credential variables in the project's environment. Build and start with `docker compose up -d --build`. The service uses port 8094 on the NAS by default.
+Add the `the-crate:` service from [deploy/apps-service.yml](deploy/apps-service.yml) to the existing UGOS `apps` project's `services:` section. Add `the-crate-releases:` under its top-level `volumes:`. Set `DISCOGS_CONSUMER_KEY` and `DISCOGS_CONSUMER_SECRET` in the project's private environment and redeploy. The inline Dockerfile installs Git inside the image and clones the public repository.
 
-Add `discogs.isaacoliva.io` to the existing Cloudflare Tunnel. If the tunnel runs on a different Docker network, point the route at `http://<NAS-LAN-IP>:8094`. If the container shares a network with the tunnel, use `http://crate-room:8080`. Verify `/api/health` reports `discogsConfigured: true`, then open a known public collection at `/<username>`.
+In the existing Cloudflare Tunnel, route `discogs.isaacoliva.io` to `http://the-crate:8080`. Both containers share the apps project's network. Verify `/api/health` reports `ok: true` and `discogsConfigured: true`, then open a known public collection at `/<username>`.
+
+The checked-in `docker-compose.yml` also works as a separate project. It publishes host port `8094` and can be reached from the tunnel at `http://<NAS-LAN-IP>:8094`.
+
+## Automatic updates
+
+The container checks GitHub `main` shortly after startup and every `UPDATE_INTERVAL` seconds (300 by default). It builds and tests a candidate separately while the current server runs. A failed build leaves the current release serving. If the candidate fails to start, the supervisor restarts the previous release. The named volume retains the active release across container recreations, and `/api/health` reports the revision actually serving.
+
+Set `AUTO_UPDATE=false` to stop checking GitHub. Rebuild the image when changing Docker setup or the supervisor. Push to `main` once you are ready for the NAS to pick up the change.
 
 ## Collection data
 

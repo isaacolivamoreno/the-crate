@@ -67,7 +67,7 @@ export function createDiscogsClient({ key, secret, fetcher = fetch, now = Date.n
         signal: AbortSignal.timeout(9000),
         headers: {
           Accept: "application/vnd.discogs.v2.discogs+json",
-          "User-Agent": "CrateRoom/1.0 +https://isaacoliva.io",
+          "User-Agent": "TheCrate/1.0 +https://isaacoliva.io",
           Authorization: "Discogs key=" + key + ", secret=" + secret,
         },
       });

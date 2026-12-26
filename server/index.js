@@ -24,7 +24,11 @@ app.use("/api", (_req, res, next) => {
   next();
 });
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, discogsConfigured: provider.configured }));
+app.get("/api/health", (_req, res) => res.json({
+  ok: true,
+  discogsConfigured: provider.configured,
+  ...(process.env.CRATE_REVISION ? { revision: process.env.CRATE_REVISION } : {}),
+}));
 app.get("/api/collections/:username", async (req, res) => {
   try {
     const result = await provider.collection(req.params.username, Number(req.query.page ?? 1), req.query.sort ?? "added");

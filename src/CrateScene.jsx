@@ -63,7 +63,7 @@ function sleeveTexture(record) {
     ctx.fillRect(35, 48, 430, 190);
     ctx.fillStyle = "#f7ebd4";
     ctx.font = "24px monospace";
-    ctx.fillText((record.artist || "Crate Room").toUpperCase(), 46, 68, 415);
+    ctx.fillText((record.artist || "The Crate").toUpperCase(), 46, 68, 415);
     ctx.font = "bold 57px Georgia";
     wrapTitle(ctx, record.title, 44, 136);
     ctx.font = "17px monospace";
@@ -105,7 +105,7 @@ function buildCrate(scene) {
     ctx.fillStyle = "#442a17";
     ctx.font = "bold 50px monospace";
     ctx.textAlign = "center";
-    ctx.fillText("CRATE ROOM", 256, 81);
+    ctx.fillText("THE CRATE", 256, 81);
   });
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.141, 0.035),
     new THREE.MeshBasicMaterial({ map: stamp, transparent: true, depthWrite: false }));
@@ -261,7 +261,7 @@ export default function CrateScene({ records, active }) {
 
   return <div className="crate-canvas" ref={container} aria-hidden="true">
     {unavailable && <div className="flat-crate"><div className="flat-sleeve">
-      {records[active]?.cover ? <img src={records[active].cover} alt="" /> : <span>{records[active]?.title || "Crate Room"}</span>}
-    </div><div className="flat-box">CRATE ROOM</div></div>}
+      {records[active]?.cover ? <img src={records[active].cover} alt="" /> : <span>{records[active]?.title || "The Crate"}</span>}
+    </div><div className="flat-box">THE CRATE</div></div>}
   </div>;
 }

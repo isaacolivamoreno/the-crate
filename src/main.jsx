@@ -46,7 +46,7 @@ function UsernameForm({ compact = false }) {
 function Header({ collection }) {
   return <header className="site-header">
     <div className="wrap header-content">
-      <a href="/" className="brand"><img src="/crate.svg" alt="" />Crate Room</a>
+      <a href="/" className="brand"><img src="/crate.svg" alt="" />The Crate</a>
       {collection && <UsernameForm compact />}
       {!collection && <a href="/?demo=1" className="header-link mono">Example crate <ArrowUpRight size={15} /></a>}
     </div>
@@ -55,7 +55,7 @@ function Header({ collection }) {
 
 function Attribution() {
   return <footer className="site-footer wrap">
-    <span className="mono"><Disc3 size={15} /> CRATE ROOM</span>
+    <span className="mono"><Disc3 size={15} /> THE CRATE</span>
     <p>This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</p>
   </footer>;
 }
@@ -203,7 +203,7 @@ function Collection({ username, demo }) {
   });
 
   useEffect(() => {
-    document.title = demo ? "Example crate | Crate Room" : "@" + username + " | Crate Room";
+    document.title = demo ? "Example crate | The Crate" : "@" + username + " | The Crate";
   }, [username, demo]);
 
   async function share() {

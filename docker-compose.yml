@@ -1,9 +1,18 @@
 services:
-  crate-room:
+  the-crate:
     build: .
     environment:
       DISCOGS_CONSUMER_KEY: ${DISCOGS_CONSUMER_KEY:-}
       DISCOGS_CONSUMER_SECRET: ${DISCOGS_CONSUMER_SECRET:-}
+      AUTO_UPDATE: ${AUTO_UPDATE:-true}
+      UPDATE_INTERVAL: ${UPDATE_INTERVAL:-300}
     ports:
       - "${CRATE_PORT:-8094}:8080"
+    volumes:
+      - the-crate-releases:/app/releases
+    init: true
     restart: unless-stopped
+    stop_grace_period: 25s
+
+volumes:
+  the-crate-releases:
