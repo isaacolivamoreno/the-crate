@@ -96,6 +96,7 @@ function buildEnvironment() {
   const env = { ...process.env };
   delete env.DISCOGS_CONSUMER_KEY;
   delete env.DISCOGS_CONSUMER_SECRET;
+  delete env.DISCOGS_TOKEN;
   return { ...env, NODE_ENV: "development", AUTO_UPDATE: "false", GIT_TERMINAL_PROMPT: "0" };
 }
 

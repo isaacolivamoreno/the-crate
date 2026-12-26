@@ -8,6 +8,8 @@ const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const provider = createDiscogsClient({
   key: process.env.DISCOGS_CONSUMER_KEY?.trim(),
   secret: process.env.DISCOGS_CONSUMER_SECRET?.trim(),
+  token: process.env.DISCOGS_TOKEN?.trim(),
+  publicCollectionOwner: process.env.DISCOGS_PUBLIC_COLLECTION_OWNER?.trim(),
 });
 
 app.use(helmet({

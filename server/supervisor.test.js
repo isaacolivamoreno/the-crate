@@ -30,7 +30,7 @@ function makeVersion(directory, marker, { brokenBuild = false, brokenStartup = f
     name: "the-crate-updater-fixture", version: "1.0.0", private: true, type: "module",
     scripts: {
       build: brokenBuild ? 'node -e "process.exit(1)"' : 'node -e "process.exit(0)"',
-      test: 'node -e "if (process.env.DISCOGS_CONSUMER_KEY || process.env.DISCOGS_CONSUMER_SECRET) process.exit(1)"',
+      test: 'node -e "if (process.env.DISCOGS_CONSUMER_KEY || process.env.DISCOGS_CONSUMER_SECRET || process.env.DISCOGS_TOKEN) process.exit(1)"',
     },
   };
   writeFileSync(join(directory, "package.json"), JSON.stringify(manifest));
@@ -85,7 +85,7 @@ test("supervisor updates to healthy commits, skips broken builds, rolls back fai
       UPDATE_REPOSITORY: pathToFileURL(repo).href, UPDATE_BRANCH: "main",
       AUTO_UPDATE: "true", UPDATE_INTERVAL: "1", UPDATE_INITIAL_DELAY: "1",
       HEALTH_TIMEOUT_SECONDS: "3", PORT: String(port),
-      DISCOGS_CONSUMER_KEY: "fixture-key", DISCOGS_CONSUMER_SECRET: "fixture-secret",
+      DISCOGS_CONSUMER_KEY: "fixture-key", DISCOGS_CONSUMER_SECRET: "fixture-secret", DISCOGS_TOKEN: "fixture-token",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

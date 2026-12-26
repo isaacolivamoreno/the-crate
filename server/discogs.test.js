@@ -71,3 +71,54 @@ test("private collections and provider rate limits get actionable responses", as
   await assert.rejects(client.collection("Isaac", 2, "added"), { status: 429 });
   assert.equal(statuses.length, 0);
 });
+
+test("a personal token loads public collections without exposing the account that owns it", async () => {
+  const paths = [];
+  const client = createDiscogsClient({
+    token: "fixture-token",
+    fetcher: async (url, options) => {
+      paths.push(url.pathname);
+      assert.equal(options.headers.Authorization, "Discogs token=fixture-token");
+      assert.equal(url.searchParams.has("token"), false);
+      if (url.pathname === "/oauth/identity") return Response.json({ username: "Isaac" });
+      return Response.json({ releases: [fixture], pagination: { items: 1, pages: 1 } });
+    },
+  });
+  const [outcome, result] = await Promise.allSettled([
+    client.collection("ISAAC", 1, "added"),
+    client.collection("PublicCollector", 1, "added"),
+  ]);
+  assert.equal(client.configured, true);
+  assert.equal(outcome.status, "rejected");
+  assert.equal(outcome.reason.status, 403);
+  assert.equal(result.status, "fulfilled");
+  assert.equal(result.value.records[0].id, 321);
+  assert.deepEqual(paths, ["/oauth/identity", "/users/PublicCollector/collection/folders/0/releases"]);
+});
+
+test("an operator can explicitly publish the account that owns the Discogs token", async () => {
+  const client = createDiscogsClient({
+    token: "fixture-token",
+    publicCollectionOwner: "ISAAC",
+    fetcher: async url => url.pathname === "/oauth/identity"
+      ? Response.json({ username: "Isaac" })
+      : Response.json({ releases: [fixture], pagination: { items: 1, pages: 1 } }),
+  });
+  const result = await client.collection("isaac", 1, "added");
+  assert.equal(result.total, 1);
+  assert.equal(result.records[0].notes, undefined);
+});
+
+test("token mode fails closed when Discogs cannot verify the account", async () => {
+  let calls = 0;
+  const client = createDiscogsClient({
+    token: "fixture-token",
+    fetcher: async url => {
+      calls++;
+      assert.equal(url.pathname, "/oauth/identity");
+      return new Response("", { status: 401 });
+    },
+  });
+  await assert.rejects(client.collection("Isaac", 1, "added"), { status: 503 });
+  assert.equal(calls, 1);
+});
