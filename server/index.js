@@ -2,8 +2,10 @@ import express from "express";
 import helmet from "helmet";
 import { fileURLToPath } from "node:url";
 import { CollectionError, createDiscogsClient } from "./discogs.js";
+import { createArtworkLoader } from "./artwork.js";
 
 const app = express();
+const loadArtwork = createArtworkLoader();
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const provider = createDiscogsClient({
   key: process.env.DISCOGS_CONSUMER_KEY?.trim(),
@@ -31,6 +33,15 @@ app.get("/api/health", (_req, res) => res.json({
   discogsConfigured: provider.configured,
   ...(process.env.CRATE_REVISION ? { revision: process.env.CRATE_REVISION } : {}),
 }));
+app.get("/api/artwork", async (req, res) => {
+  try {
+    const { type, data } = await loadArtwork(req.query.url);
+    res.set("Cache-Control", "private, max-age=900").type(type).send(data);
+  } catch (error) {
+    const status = error instanceof CollectionError ? error.status : 502;
+    res.status(status).json({ error: status === 400 ? "Enter a Discogs artwork URL." : "Artwork is unavailable." });
+  }
+});
 app.get("/api/collections/:username", async (req, res) => {
   try {
     const result = await provider.collection(req.params.username, Number(req.query.page ?? 1), req.query.sort ?? "added");

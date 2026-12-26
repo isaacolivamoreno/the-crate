@@ -14,7 +14,8 @@ export class CollectionError extends Error {
   }
 }
 
-function imageUrl(value) {
+export function imageUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return "";
   try {
     const url = new URL(value);
     if (url.protocol === "https:" && url.hostname === "i.discogs.com" && !url.username && !url.password && !url.port) {

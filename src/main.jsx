@@ -1,15 +1,16 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Disc3, Link2, Search } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Disc3, Link2 } from "lucide-react";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/space-mono/400.css";
 import { discogsCollection, discogsRelease, parseUsername, sortOptions, validUsername } from "../shared/collection.js";
 import { exampleRecords } from "./demo.js";
+import { artworkSources } from "./artwork.js";
+import { useCrateScrub } from "./useCrateScrub.js";
 import "./styles.css";
 
 const CrateScene = lazy(() => import("./CrateScene.jsx"));
-const number = value => new Intl.NumberFormat().format(value);
 const pad = value => String(value).padStart(2, "0");
 
 function currentUsername() {
@@ -60,34 +61,24 @@ function Attribution() {
   </footer>;
 }
 
-function Stage({ records, active, onStep, start = 0, total = records.length }) {
-  const startTouch = useRef(null);
-  return <section className="stage" aria-label="Record crate">
-    <div className="stage-label mono"><span className="red-dot" /> Record crate</div>
-    <div className="stage-scene" onPointerDown={event => {
-      if (!event.isPrimary || event.button !== 0) return;
-      startTouch.current = event.clientX;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }} onPointerUp={event => {
-      if (startTouch.current === null) return;
-      const delta = startTouch.current - event.clientX;
-      startTouch.current = null;
-      if (Math.abs(delta) >= 28) onStep(Math.sign(delta));
-    }} onPointerCancel={() => { startTouch.current = null; }}>
-      <Suspense fallback={<div className="stage-loading mono">Setting up the crate…</div>}>
-        <CrateScene records={records} active={active} />
+function Stage({ records, scrub, preview = false }) {
+  return <section className="stage" aria-label="3D record crate">
+    {preview && <div className="stage-label mono"><span className="red-dot" /> Record crate</div>}
+    <div className="stage-scene" ref={scrub.setSurface}>
+      <Suspense fallback={<div className="stage-loading mono">Opening the crate…</div>}>
+        <CrateScene records={records} active={scrub.active} motion={scrub.motion} draw={scrub.draw} select={scrub.select} />
       </Suspense>
     </div>
-    <div className="stage-controls">
-      <button onClick={() => onStep(-1)} disabled={active <= 0} aria-label="Previous record"><ChevronLeft size={23} /></button>
-      <span className="mono stage-count">{records.length ? pad(start + active + 1) : "00"} <i>/</i> {pad(total)}</span>
-      <button onClick={() => onStep(1)} disabled={active >= records.length - 1} aria-label="Next record"><ChevronRight size={23} /></button>
-    </div>
+    {preview && <div className="stage-controls">
+      <button onClick={() => scrub.step(-1)} disabled={scrub.active <= 0} aria-label="Previous record"><ChevronLeft size={23} /></button>
+      <span className="mono stage-count">{pad(scrub.active + 1)} <i>/</i> {pad(records.length)}</span>
+      <button onClick={() => scrub.step(1)} disabled={scrub.active >= records.length - 1} aria-label="Next record"><ChevronRight size={23} /></button>
+    </div>}
   </section>;
 }
 
 function Landing() {
-  const [active, setActive] = useState(0);
+  const scrub = useCrateScrub(exampleRecords);
   return <><Header /><main className="wrap landing">
     <div className="landing-copy">
       <p className="mono kicker"><Disc3 size={17} /> A COLLECTION YOU CAN DIG THROUGH</p>
@@ -96,7 +87,7 @@ function Landing() {
       <UsernameForm />
       <a className="landing-demo" href="/?demo=1">Explore the example crate <ArrowDownRight size={17} /></a>
     </div>
-    <Stage records={exampleRecords} active={active} onStep={step => setActive(index => Math.min(exampleRecords.length - 1, Math.max(0, index + step)))} />
+    <Stage records={exampleRecords} scrub={scrub} preview />
   </main><Attribution /></>;
 }
 
@@ -138,65 +129,48 @@ function useCollection(username, demo, sort) {
 }
 
 function Cover({ record }) {
-  const [failed, setFailed] = useState(false);
-  return <div className="cover">
-    {record.cover && !failed
-      ? <img src={record.cover} alt={record.title + " cover"} onError={() => setFailed(true)} />
-      : <div className="cover-placeholder" style={{ backgroundColor: record.color }}>
-        <Disc3 size={34} strokeWidth={1} /><span>{record.title}</span>
-      </div>}
+  const [attempt, setAttempt] = useState(0);
+  const src = artworkSources(record)[attempt];
+  return <div className="crate-cover-wrap">
+    {src
+      ? <img className="crate-cover" src={src} alt={record.title + " cover"} onError={() => setAttempt(attempt + 1)} />
+      : <div className="crate-cover placeholder" style={{ backgroundColor: record.color }} aria-hidden="true"><Disc3 size={32} /></div>}
   </div>;
 }
 
 function RecordDetails({ record }) {
-  return <article className="record-details">
-    <div className="record-heading">
-      <Cover record={record} />
-      <div>
-        <p className="mono kicker">{[record.format, record.year].filter(Boolean).join(" / ") || "RELEASE"}</p>
-        <h2>{record.title}</h2>
-        <p className="artist">{record.artist || "Unknown artist"}</p>
-      </div>
+  return <article className="crate-active">
+    <Cover record={record} />
+    <div className="crate-meta">
+      <h2>{record.title}</h2>
+      <p className="crate-artist">{record.artist || "Unknown artist"}</p>
+      <p className="crate-details">{[record.year, record.format].filter(Boolean).join(" / ")}</p>
+      {(record.label || record.catno) && <p className="crate-label">{[record.label, record.catno].filter(Boolean).join(" / ")}</p>}
+      {record.genres.length > 0 && <div className="crate-tags">{record.genres.slice(0, 4).map(genre => <span key={genre}>{genre}</span>)}</div>}
     </div>
-    <div className="record-meta">
-      {[record.label, record.catno].filter(Boolean).length > 0 &&
-        <p className="pressing mono">{[record.label, record.catno].filter(Boolean).join(" · ")}</p>}
-      {record.genres.length > 0 && <ul className="genres">{record.genres.map(genre => <li key={genre}>{genre}</li>)}</ul>}
-      {record.id && <a className="source-link" href={discogsRelease(record.id)} target="_blank" rel="noopener">Data provided by Discogs <ArrowUpRight size={14} /></a>}
-    </div>
-    {record.id && <a className="button primary release-button"
-      href={"https://music.apple.com/us/search?" + new URLSearchParams({ term: [record.artist, record.title].filter(Boolean).join(" ") })}
-      target="_blank" rel="noopener noreferrer">
-      Find on Apple Music <ArrowUpRight size={16} />
-    </a>}
   </article>;
 }
 
 function Collection({ username, demo }) {
-  const [sort, setSort] = useState("added");
+  const [sort, setSort] = useState("artist");
   const [query, setQuery] = useState("");
   const [vinylOnly, setVinylOnly] = useState(false);
-  const [selected, setSelected] = useState("");
   const [shareStatus, setShareStatus] = useState("");
   const { records, page, pages, total, busy, error, request } = useCollection(username, demo, sort);
   const filter = query.trim().toLowerCase();
-  const matches = records.filter(record =>
+  const matches = useMemo(() => records.filter(record =>
     (!vinylOnly || record.vinyl) && [record.artist, record.title, record.label, record.catno, ...record.genres]
-      .some(value => value.toLowerCase().includes(filter)));
-  const active = Math.max(0, matches.findIndex(record => record.key === selected));
-  const record = matches[active];
-
-  function step(delta) {
-    const next = matches[active + delta];
-    if (next) setSelected(next.key);
-  }
+      .some(value => value.toLowerCase().includes(filter))), [records, filter, vinylOnly]);
+  const scrub = useCrateScrub(matches);
+  const record = matches[scrub.active];
+  const list = useRef(null);
 
   useEffect(() => {
     function handle(event) {
       if (!["ArrowLeft", "ArrowRight"].includes(event.key) || event.altKey || event.metaKey || event.ctrlKey ||
-        event.target.closest?.("input, textarea, select, audio, [contenteditable]")) return;
+        event.target.closest?.("input, textarea, select, [contenteditable]")) return;
       event.preventDefault();
-      step(event.key === "ArrowLeft" ? -1 : 1);
+      scrub.step(event.key === "ArrowLeft" ? -1 : 1);
     }
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
@@ -205,6 +179,20 @@ function Collection({ username, demo }) {
   useEffect(() => {
     document.title = demo ? "Example crate | The Crate" : "@" + username + " | The Crate";
   }, [username, demo]);
+
+  useEffect(() => {
+    const active = list.current?.querySelector('button[aria-current="true"]');
+    if (!active) return;
+    const row = active.getBoundingClientRect();
+    const pane = list.current.getBoundingClientRect();
+    if (row.top < pane.top) list.current.scrollTop -= pane.top - row.top;
+    if (row.bottom > pane.bottom) list.current.scrollTop += row.bottom - pane.bottom;
+  }, [scrub.active, matches]);
+
+  useEffect(() => {
+    if (!filter && !vinylOnly && page > 0 && page < pages && !busy && !error &&
+      scrub.active >= matches.length - 4) request(page + 1);
+  }, [scrub.active, matches.length, page, pages, busy, error, filter, vinylOnly]);
 
   async function share() {
     try {
@@ -215,71 +203,66 @@ function Collection({ username, demo }) {
     }
   }
 
-  return <><Header collection /><main className="wrap collection">
-    <section className="collection-heading">
-      <div>
-        <a className="mono back-link" href="/"><ArrowLeft size={14} /> Find a crate</a>
-        <h1>{demo ? "Example crate" : "@" + username}</h1>
-        <div className="collection-meta">
-          {page > 0 && <span className="mono">{number(total)} {total === 1 ? "record" : "records"}</span>}
-          {demo ? <span className="mono demo-badge">Sample collection</span>
-            : validUsername(username) && <a href={discogsCollection(username)} target="_blank" rel="noopener" className="source-link">
-              Data provided by Discogs <ArrowUpRight size={14} />
-            </a>}
-        </div>
-      </div>
-      {!demo && page > 0 && <div className="share">
-        <button className="button quiet" onClick={share}><Link2 size={17} /> Copy crate link</button>
-        <span role="status">{shareStatus}</span>
-      </div>}
-    </section>
+  const status = error ? <div className="notice error" role="alert"><p>{error}</p><div className="actions">
+    {validUsername(username) && <button className="button quiet" onClick={() => request(page + 1)}>Try again</button>}
+    {page === 0 && <a className="button quiet" href="/?demo=1">Open example crate</a>}
+  </div></div> : null;
 
-    {error && <div className="notice error" role="alert"><p>{error}</p><div className="actions">
-      {validUsername(username) && <button className="button quiet" onClick={() => request(page + 1)}>Try again</button>}
-      <a className="button quiet" href="/?demo=1">Open example crate</a>
-    </div></div>}
-    {busy && page === 0 && <p className="notice" role="status">Opening the collection…</p>}
-    {page > 0 && <>
-      <div className="crate-layout">
-        <Stage records={matches} active={active} onStep={step} total={matches.length} />
-        {record ? <RecordDetails key={record.key} record={record} />
-          : <div className="record-details empty"><Disc3 size={30} /><h2>{total ? "No matching records" : "An empty crate"}</h2>
-            <p>{total ? "Try a different search or load more records below." : "This collection has no records to display."}</p>
-          </div>}
-      </div>
-      {total > 0 && <section className="catalog" aria-labelledby="catalog">
-        <div className="catalog-head"><div><h2 id="catalog">In the crate</h2><p>{number(records.length)} of {number(total)} loaded</p></div>
-          <div className="catalog-controls">
-            <label className="search-field"><Search size={17} /><span className="sr">Search loaded records</span>
-              <input type="search" value={query} placeholder="Search loaded records" onChange={event => setQuery(event.target.value)} />
-            </label>
-            {!demo && <label><span className="sr">Sort records</span><select value={sort} onChange={event => {
-              setSelected(""); setSort(event.target.value);
-            }}>{Object.entries(sortOptions).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}</select></label>}
-            <label className="vinyl"><input type="checkbox" checked={vinylOnly} onChange={event => setVinylOnly(event.target.checked)} /> Vinyl only</label>
-          </div>
+  return <div className="dig-page"><Header collection />
+    {page === 0 ? <main className="wrap collection-status">
+      <h1>{demo ? "Example crate" : "@" + username}</h1>
+      {status || <p role="status">Opening the collection…</p>}
+    </main> : <main className="crate-layout">
+      <Stage records={matches} scrub={scrub} />
+      <aside className="crate-hud" aria-label="Vinyl crate browser">
+        <div className="crate-hud-head">
+          <div><h1 className="crate-kicker">{demo ? "Example crate" : "@" + username}</h1>
+            <strong>{matches.length ? (scrub.active + 1) + " / " + matches.length : total ? "No matching records" : "Empty crate"}</strong></div>
+          {!demo && <button className="crate-btn" onClick={share}><Link2 size={14} /> Copy link</button>}
         </div>
-        {matches.length > 0 && <ol className="tracklist">
-          {matches.map((item, index) => <li key={item.key}>
-            <button className="track" aria-current={index === active ? "true" : undefined} onClick={() => {
-              setSelected(item.key);
-              document.querySelector(".crate-layout").scrollIntoView({ block: "start" });
-            }}>
-              <span className="mono track-no">{pad(index + 1)}</span>
-              <span className="track-title">{item.title}</span>
-              <span className="track-artist">{item.artist}</span>
-              <span className="track-year mono">{item.year}</span>
-              <span className="track-format mono">{item.format}</span>
-              <ChevronRight size={15} />
-            </button>
-          </li>)}
+        {shareStatus && <span className="crate-foot" role="status">{shareStatus}</span>}
+        <div className="crate-search-row">
+          <label className="sr" htmlFor="crate-search">Search loaded records</label>
+          <input id="crate-search" type="search" value={query} placeholder="Filter artist, album, label, genre…" onChange={event => setQuery(event.target.value)} />
+        </div>
+        <div className="crate-filters">
+          {!demo && <label><span className="sr">Sort records</span><select value={sort} onChange={event => {
+            scrub.select(0);
+            setSort(event.target.value);
+          }}>{Object.entries(sortOptions).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}</select></label>}
+          <label className="vinyl"><input type="checkbox" checked={vinylOnly} onChange={event => setVinylOnly(event.target.checked)} /> Vinyl only</label>
+        </div>
+        {record ? <RecordDetails key={record.key} record={record} /> :
+          <p className="crate-empty">{total ? "Try a different search or load more records." : "This collection has no records to display."}</p>}
+        <div className="crate-controls">
+          <button className="crate-btn" disabled={scrub.active <= 0} onClick={() => scrub.step(-1)} aria-label="Previous record">Prev</button>
+          <button className="crate-btn" disabled={scrub.active >= matches.length - 1} onClick={() => scrub.step(1)} aria-label="Next record">Next</button>
+          {record?.id && <>
+            <a className="crate-btn" href={discogsRelease(record.id)} target="_blank" rel="noopener">Discogs</a>
+            <a className="crate-btn" href={"https://music.apple.com/us/search?" + new URLSearchParams({ term: [record.artist, record.title].filter(Boolean).join(" ") })}
+              target="_blank" rel="noopener noreferrer">Apple Music</a>
+          </>}
+        </div>
+        {matches.length > 0 && <ol className="crate-list" ref={list} aria-label="Records in crate">
+          {matches.map((item, index) => <li key={item.key}><button className={index === scrub.active ? "on" : ""}
+            aria-current={index === scrub.active ? "true" : undefined} onClick={() => scrub.select(index)}>
+            <span className="crate-list-num">{pad(index + 1)}</span>
+            <span className="crate-list-text"><strong>{item.title}</strong><small>{item.artist || "Unknown artist"}{item.year ? " (" + item.year + ")" : ""}</small></span>
+          </button></li>)}
         </ol>}
-        {page < pages && <button className="button load-more" disabled={busy} onClick={() => request(page + 1)}>
-          {busy ? "Loading…" : "Load more records"} <ArrowDownRight size={17} />
+        {status}
+        {page < pages && <button className="crate-btn" disabled={busy} onClick={() => request(page + 1)}>
+          {busy ? "Loading records…" : "Load more records"}
         </button>}
-      </section>}
-    </>}
-  </main><Attribution /></>;
+        <div className="crate-foot">
+          {record?.id ? <a href={discogsRelease(record.id)} target="_blank" rel="noopener">Data provided by Discogs</a>
+            : !demo && <a href={discogsCollection(username)} target="_blank" rel="noopener">Data provided by Discogs</a>}
+          <span className="crate-tip">Scroll, drag, or swipe the crate to flip through records.</span>
+        </div>
+      </aside>
+    </main>}
+    <Attribution />
+  </div>;
 }
 
 const username = currentUsername();

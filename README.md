@@ -1,6 +1,6 @@
 # The Crate
 
-The Crate turns a public Discogs collection into a 3D wooden crate. Enter a username or paste a Discogs collection link. Each collection can be shared directly at `/<username>`. Records link to the Discogs release and an Apple Music search for the artist and title.
+The Crate turns a public Discogs collection into a 3D wooden crate. Enter a username or paste a Discogs collection link. Each collection can be shared directly at `/<username>`. Scroll, drag, or swipe to flip through the Media Shelf crate with Discogs artwork on the sleeves. Records link to the Discogs release and an Apple Music search for the artist and title.
 
 ## Run locally
 
